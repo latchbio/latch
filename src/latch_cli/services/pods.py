@@ -17,7 +17,7 @@ from typing_extensions import Literal
 
 from latch.utils import NoWorkspaceSelectedError, current_workspace
 from latch_cli import tinyrequests
-from latch_sdk_config.latch import NUCLEUS_URL
+from latch_sdk_config.latch import DOMAIN, NUCLEUS_URL
 from latch_sdk_gql.execute import execute as gql_execute
 
 if TYPE_CHECKING:
@@ -308,9 +308,10 @@ def _get_pod_ssh_args(
         click.secho("Pod deployment information is unavailable.", fg="red")
         return None
 
-    jump_host = forch_pods_ssh_endpoint_by_domain_region.get(target_domain, {}).get(
-        target_region
-    )
+    endpoints = forch_pods_ssh_endpoint_by_domain_region
+    if DOMAIN == "ligma.ai":
+        endpoints = {"2": {"us-west-2": "pods-ssh.us-west-2.ligma.ai"}}
+    jump_host = endpoints.get(target_domain, {}).get(target_region)
     if jump_host is None:
         click.secho(
             "Pod SSH is unavailable for deployment "
