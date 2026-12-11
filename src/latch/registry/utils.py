@@ -96,6 +96,10 @@ def to_python_literal(registry_literal: DBValue, registry_type: RegistryType):
             for sub_val in registry_literal
         ]
     if "union" in registry_type:
+        # `to_registry_literal` emits invalid values untagged, even for union types
+        if "valid" in registry_literal and not registry_literal["valid"]:
+            return InvalidValue(registry_literal["rawValue"])
+
         tag = registry_literal["tag"]
         sub_type = registry_type["union"].get(tag)
         if sub_type is None:
