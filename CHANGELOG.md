@@ -16,6 +16,16 @@ Types of changes
 
 # Latch SDK Changelog
 
+## 2.80.0 - 2026-12-14
+
+### Security
+
+* The default workflow base image is now `latch-base:ae34-main`, built on Debian trixie (OpenSSL 3.5). TLS from Python, boto3, awscli, curl, s5cmd and Docker inside tasks now uses hybrid post-quantum key exchange (X25519MLKEM768) where the server supports it. Python stays 3.11.
+
+### Changed
+
+* The base image moves from Debian bookworm to trixie (glibc 2.41, Java 21, Docker 28.5). Dockerfiles that `apt-get install` packages trixie dropped, such as `software-properties-common`, `libtinfo5` or `python3-distutils`, need updating. Workflows that pin an older base image in `.latch/config` are unaffected.
+
 ## 2.79.0 - 2026-11-24
 
 ### Changed
