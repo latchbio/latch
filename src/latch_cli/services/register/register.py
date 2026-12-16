@@ -663,18 +663,27 @@ def register(
                 name_path.write_text(ctx.workflow_name)
 
             while len(wf_infos) == 0:
-                wf_infos = l_gql.execute(
+                workflow_query = l_gql.execute(
                     gql.gql("""
                     query workflowQuery($name: String, $ownerId: BigInt, $version: String) {
                         workflowInfos(condition: { name: $name, ownerId: $ownerId, version: $version}) {
                             nodes {
                                 id
+                                isRelease
+                            }
+                        }
+                        familyVersions: workflowInfos(
+                            condition: {name: $name, ownerId: $ownerId, removed: false}
+                        ) {
+                            nodes {
+                                isRelease
                             }
                         }
                     }
                     """),
                     {"name": wf_name, "version": ctx.version, "ownerId": workspace_id},
-                )["workflowInfos"]["nodes"]
+                )
+                wf_infos = workflow_query["workflowInfos"]["nodes"]
                 time.sleep(1)
 
                 if retries >= 5:
@@ -718,6 +727,22 @@ def register(
                         {"id": wf_id},
                     )
                     click.secho("Workflow marked as release", fg="green")
+                elif (
+                    len(wf_infos) == 1
+                    and wf_infos[0]["isRelease"] is False
+                    and any(
+                        version["isRelease"]
+                        for version in workflow_query["familyVersions"]["nodes"]
+                    )
+                ):
+                    click.secho(
+                        "This version is not marked as a release. The workflow already"
+                        " has released versions, so the console's default workflow"
+                        " list shows a released version instead. To find this version,"
+                        " open the workflow and choose 'Non-Released' in the version"
+                        " selector.",
+                        fg="yellow",
+                    )
 
                 if open:
                     webbrowser.open(url)
