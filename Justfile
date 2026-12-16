@@ -23,8 +23,7 @@ publish:
 # Testing
 
 test:
-  export TEST_TOKEN=$(cat ~/.latch/token) &&\
-    pytest -s tests
+  uv run pytest -s tests
 
 # Docs
 

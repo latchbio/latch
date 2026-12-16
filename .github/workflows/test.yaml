@@ -22,6 +22,4 @@ jobs:
         run: uv sync --dev --python ${{ matrix.python }}
 
       - name: Run tests
-        env:
-          TEST_TOKEN: ${{ secrets.TEST_TOKEN }}
         run: uv run pytest -s
