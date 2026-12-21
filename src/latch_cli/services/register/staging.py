@@ -7,6 +7,7 @@ import gql
 
 from latch.utils import current_workspace
 from latch_cli.docker_utils import get_default_dockerfile
+from latch_cli.registration_build import require_local_registration
 from latch_sdk_gql.execute import execute
 
 from ...centromere.ast_parsing import get_flyte_objects
@@ -26,6 +27,8 @@ def register_staging(
     progress_plain: bool = False,
     dockerfile_path: Optional[Path] = None,
 ):
+    require_local_registration(remote=remote)
+
     wf_module = wf_module if wf_module is not None else "wf"
     module_path = pkg_root / Path(wf_module.replace(".", "/"))
 

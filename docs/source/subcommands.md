@@ -48,9 +48,9 @@ The first argument specifies the local path in which to look for workflow object
 
 Do not include the workflow contents hash in the workflow version. The `version` must be manually updated after each registration. This can be useful when publishing a workflow with a version that should not include the hash.
 
-#### `--remote`, `-r`
+#### `--remote` (retired)
 
-Use a remote server to build the workflow.
+Remove `--remote` and run `latch register .` on a machine or CI runner with Docker running. Both remote builders have been retired. Setting `LATCH_REGISTER_BETA` does not restore them.
 
 ## `latch dockerfile`
 

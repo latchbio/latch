@@ -22,6 +22,7 @@ from latch.ldata._transfer.progress import Progress as _Progress  # noqa: PLC270
 from latch.utils import NoWorkspaceSelectedError, current_workspace
 from latch_cli.click_utils import EnumChoice
 from latch_cli.exceptions.handler import CrashHandler
+from latch_cli.registration_build import require_local_registration
 from latch_cli.services.cp.autocomplete import complete as cp_complete
 from latch_cli.services.cp.autocomplete import remote_complete
 from latch_cli.services.init.init import template_flag_to_option
@@ -585,6 +586,13 @@ def image_ls(*, workspace_id: Optional[str] = None) -> None:
     ls(workspace_id=workspace_id)
 
 
+def _registration_build_mode(
+    _ctx: click.Context, _param: click.Parameter, value: bool
+) -> bool:
+    require_local_registration(remote=value)
+    return value
+
+
 @latch.command("register")
 @click.argument("pkg_root", type=click.Path(exists=True, file_okay=False))
 @click.option(
@@ -603,7 +611,8 @@ def image_ls(*, workspace_id: Optional[str] = None) -> None:
     is_flag=True,
     default=False,
     type=bool,
-    help="Use a remote server to build workflow.",
+    help="Remote builds are retired. Registration requires local Docker.",
+    callback=_registration_build_mode,
 )
 @click.option(
     "--docker-progress",

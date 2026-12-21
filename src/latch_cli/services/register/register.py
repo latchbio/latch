@@ -20,6 +20,7 @@ from latch.utils import current_workspace, get_workspaces
 from latch_cli.centromere.ctx import _CentromereCtx
 from latch_cli.centromere.utils import MaybeRemoteDir
 from latch_cli.constants import latch_constants
+from latch_cli.registration_build import require_local_registration
 from latch_cli.services.register.constants import (
     ANSI_REGEX,
     EXPIRED_TOKEN_ERROR,
@@ -424,6 +425,8 @@ def register(
     .. _flytekit documentation:
         https://docs.flyte.org/en/latest/concepts/registration.html
     """
+
+    require_local_registration(remote=remote)
 
     if snakefile is not None:
         try:
