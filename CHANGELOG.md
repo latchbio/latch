@@ -16,6 +16,14 @@ Types of changes
 
 # Latch SDK Changelog
 
+## 2.79.1 - 2026-12-21
+
+### Fixed
+
+* Workflow registration ignores removed versions and requires a unique match before opening a link or marking a release. The CLI explains how to find unreleased versions in Console.
+* `latch register --remote` now explains that remote builders have been retired. Run `latch register .` on a machine or CI runner with Docker running.
+* `latch ls` handles a missing current account.
+
 ## 2.79.0 - 2026-11-24
 
 ### Changed
