@@ -1279,7 +1279,7 @@ wheels = [
 
 [[package]]
 name = "latch"
-version = "2.79.0"
+version = "2.79.1"
 source = { editable = "." }
 dependencies = [
     { name = "apscheduler" },
