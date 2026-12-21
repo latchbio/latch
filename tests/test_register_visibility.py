@@ -34,6 +34,7 @@ WORKFLOW_SCHEMA = build_schema("""
 """)
 
 
+@pytest.mark.parametrize("empty_polls", [0, 5])
 @pytest.mark.parametrize(
     ("is_release", "has_release", "mark_as_release", "expected_hint"),
     [
@@ -47,6 +48,7 @@ def test_registration_visibility_feedback(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     *,
+    empty_polls: int,
     is_release: bool,
     has_release: bool,
     mark_as_release: bool,
@@ -95,6 +97,7 @@ def test_registration_visibility_feedback(
         return {"success": True, "stdout": "Successfully registered file", "stderr": ""}
 
     mutations = []
+    sleeps = []
 
     registered = {
         "id": "42",
@@ -105,6 +108,8 @@ def test_registration_visibility_feedback(
         "removed": False,
     }
     versions = [
+        # A stale row must not win link generation or --mark-as-release.
+        {**registered, "id": "37", "removed": True},
         registered,
         {**registered, "id": "41", "version": "0.9", "isRelease": has_release},
         {
@@ -146,13 +151,15 @@ def test_registration_visibility_feedback(
             variable_values=variables,
         )
         assert response.errors is None
+        if len(sleeps) < empty_polls:
+            response.data["workflowInfos"]["nodes"] = []
         return response.data
 
     monkeypatch.setattr(registration, "_CentromereCtx", local_context)
     monkeypatch.setattr(registration, "_build_and_serialize", serialize_fixture)
     monkeypatch.setattr(registration, "register_serialized_pkg", register_fixture)
     monkeypatch.setattr(registration.l_gql, "execute", query_fixture)
-    monkeypatch.setattr(registration.time, "sleep", lambda _: None)
+    monkeypatch.setattr(registration.time, "sleep", sleeps.append)
     opened = []
     monkeypatch.setattr(registration.webbrowser, "open", opened.append)
 
@@ -169,6 +176,8 @@ def test_registration_visibility_feedback(
         args.append("--mark-as-release")
     result = CliRunner().invoke(main.latch, args)
     assert result.exit_code == 0, result.output + repr(result.exception)
+    assert sleeps == [1] * empty_polls
+    assert "Failed to query" not in result.output
     assert "Successfully registered workflow." in result.output
     assert ("choose 'Non-Released'" in result.output) is expected_hint
     assert opened == ["https://console.latch.bio/workflows/42"]

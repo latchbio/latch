@@ -669,7 +669,9 @@ def register(
                 workflow_query = l_gql.execute(
                     gql.gql("""
                     query workflowQuery($name: String, $ownerId: BigInt, $version: String) {
-                        workflowInfos(condition: { name: $name, ownerId: $ownerId, version: $version}) {
+                        workflowInfos(
+                            condition: {name: $name, ownerId: $ownerId, version: $version, removed: false}
+                        ) {
                             nodes {
                                 id
                                 isRelease
@@ -687,7 +689,8 @@ def register(
                     {"name": wf_name, "version": ctx.version, "ownerId": workspace_id},
                 )
                 wf_infos = workflow_query["workflowInfos"]["nodes"]
-                time.sleep(1)
+                if wf_infos:
+                    break
 
                 if retries >= 5:
                     click.secho(
@@ -705,6 +708,7 @@ def register(
                     break
 
                 retries += 1
+                time.sleep(1)
 
             if len(wf_infos) > 0:
                 if len(wf_infos) > 1:
