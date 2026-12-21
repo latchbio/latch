@@ -12,8 +12,8 @@ from latch_cli.services import ls as ls_service
 from latch_cli.utils import path as path_utils
 
 
-@pytest.fixture
-def local_ls(monkeypatch: pytest.MonkeyPatch):
+@pytest.fixture(params=[{"id": "1111"}, None])
+def local_ls(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest):
     monkeypatch.setenv("LATCH_SKIP_VERSION_CHECK", "1")
     monkeypatch.setattr(main, "get_auth_header", lambda: "Bearer local-fixture")
     monkeypatch.setattr(path_utils, "user_config", SimpleNamespace(workspace_id="1111"))
@@ -38,7 +38,7 @@ def local_ls(monkeypatch: pytest.MonkeyPatch):
             },
         ]
         return {
-            "accountInfoCurrent": {"id": "1111"},
+            "accountInfoCurrent": request.param,
             "ldataResolvePathData": None
             if variables["argPath"].endswith("/missing")
             else {
@@ -83,4 +83,4 @@ def test_ls_missing_directory(local_ls: list[str]):
     assert result.exit_code == 1
     assert local_ls == ["latch://1111.account/missing"]
     assert "no such directory" in result.output
-    assert "Account 1111" in result.output
+    assert "Account 1111" in result.output or "Your account" in result.output

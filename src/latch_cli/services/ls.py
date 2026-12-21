@@ -116,9 +116,10 @@ def ls(path: str, *, group_directories_first: bool = False):
     )
 
     res: Optional[_LdataResolvePathData] = query["ldataResolvePathData"]
-    acc_id: str = query["accountInfoCurrent"]["id"]
 
     if res is None:
+        acc_id = (query.get("accountInfoCurrent") or {}).get("id")
+        account = f"Account {bold(acc_id)}" if acc_id else "Your account"
         click.secho(
             dedent(f"""
             {bold(path)}: no such directory.
@@ -127,7 +128,7 @@ def ls(path: str, *, group_directories_first: bool = False):
 
             {bold("Check that:")}
             1. The target directory exists,
-            2. Account {bold(acc_id)} has permissions to view the target directory, and
+            2. {account} has permissions to view the target directory, and
             3. The correct workspace is selected.
 
             For privacy reasons, non-viewable objects and non-existent objects are indistinguishable.

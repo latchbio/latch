@@ -362,6 +362,27 @@ def _recursive_list(directory: Path) -> List[Path]:
     return res
 
 
+def _has_release(name: str, workspace_id: str) -> bool:
+    # This lookup provides a hint only. Do not retry or fail registration if
+    # the server cannot return the workflow family's release flags.
+    try:
+        result = l_gql.execute(
+            gql.gql("""
+                query familyVersions($name: String!, $ownerId: BigInt!) {
+                    workflowInfos(condition: {name: $name, ownerId: $ownerId, removed: false}) {
+                        nodes { isRelease }
+                    }
+                }
+            """),
+            {"name": name, "ownerId": workspace_id},
+            max_retries=0,
+        )
+        return any(v["isRelease"] for v in result["workflowInfos"]["nodes"])
+    except Exception:
+        log.debug("Workflow release information unavailable")
+        return False
+
+
 def register(
     pkg_root: str,
     *,
@@ -670,17 +691,11 @@ def register(
                     gql.gql("""
                     query workflowQuery($name: String, $ownerId: BigInt, $version: String) {
                         workflowInfos(
+                            first: 2
                             condition: {name: $name, ownerId: $ownerId, version: $version, removed: false}
                         ) {
                             nodes {
                                 id
-                                isRelease
-                            }
-                        }
-                        familyVersions: workflowInfos(
-                            condition: {name: $name, ownerId: $ownerId, removed: false}
-                        ) {
-                            nodes {
                                 isRelease
                             }
                         }
@@ -710,46 +725,46 @@ def register(
                 retries += 1
                 time.sleep(1)
 
-            if len(wf_infos) > 0:
-                if len(wf_infos) > 1:
+            if len(wf_infos) != 1:
+                if wf_infos:
                     click.secho(
                         f"Workflow {ctx.workflow_name}:{ctx.version} is not unique."
-                        " The link below might be wrong.",
+                        " Cannot determine the Console link.",
                         fg="yellow",
                     )
-
-                wf_id = wf_infos[0]["id"]
-                url = f"https://console.latch.bio/workflows/{wf_id}"
-                click.secho(url, fg="green")
-
                 if mark_as_release:
-                    l_gql.execute(
-                        gql.gql("""
-                        mutation MarkWorkflowAsRelease($id: BigInt!) {
-                            updateWorkflowInfo(input: {patch: {isRelease: true}, id: $id}) {
-                                clientMutationId
-                            }
-                        }
-                        """),
-                        {"id": wf_id},
+                    raise click.ClickException(
+                        "Cannot mark this version as a release without a unique workflow ID."
                     )
-                    click.secho("Workflow marked as release", fg="green")
-                elif (
-                    len(wf_infos) == 1
-                    and wf_infos[0]["isRelease"] is False
-                    and any(
-                        version["isRelease"]
-                        for version in workflow_query["familyVersions"]["nodes"]
-                    )
-                ):
-                    click.secho(
-                        "This version is not marked as a release. The workflow already"
-                        " has released versions, so the console's default workflow"
-                        " list shows a released version instead. To find this version,"
-                        " open the workflow and choose 'Non-Released' in the version"
-                        " selector.",
-                        fg="yellow",
-                    )
+                return
 
-                if open:
-                    webbrowser.open(url)
+            wf_id = wf_infos[0]["id"]
+            url = f"https://console.latch.bio/workflows/{wf_id}"
+            click.secho(url, fg="green")
+
+            if mark_as_release:
+                l_gql.execute(
+                    gql.gql("""
+                    mutation MarkWorkflowAsRelease($id: BigInt!) {
+                        updateWorkflowInfo(input: {patch: {isRelease: true}, id: $id}) {
+                            clientMutationId
+                        }
+                    }
+                    """),
+                    {"id": wf_id},
+                )
+                click.secho("Workflow marked as release", fg="green")
+            elif wf_infos[0]["isRelease"] is False and _has_release(
+                wf_name, workspace_id
+            ):
+                click.secho(
+                    "This version is not marked as a release. The workflow already"
+                    " has released versions, so the console's default workflow"
+                    " list shows a released version instead. To find this version,"
+                    " open the workflow and choose 'Non-Released' in the version"
+                    " selector.",
+                    fg="yellow",
+                )
+
+            if open:
+                webbrowser.open(url)

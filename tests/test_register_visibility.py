@@ -36,12 +36,17 @@ WORKFLOW_SCHEMA = build_schema("""
 
 @pytest.mark.parametrize("empty_polls", [0, 5])
 @pytest.mark.parametrize(
-    ("is_release", "has_release", "mark_as_release", "expected_hint"),
+    ("is_release", "has_release", "mark_as_release", "scenario"),
     [
-        (False, True, False, True),
-        (False, False, False, False),
-        (True, True, False, False),
-        (False, True, True, False),
+        (False, True, False, "normal"),
+        (False, False, False, "normal"),
+        (True, True, False, "normal"),
+        (False, True, True, "normal"),
+        (False, True, False, "hint_failure"),
+        (False, True, True, "ambiguous"),
+        (False, True, False, "ambiguous"),
+        (False, True, True, "missing"),
+        (False, True, False, "missing"),
     ],
 )
 def test_registration_visibility_feedback(
@@ -52,7 +57,7 @@ def test_registration_visibility_feedback(
     is_release: bool,
     has_release: bool,
     mark_as_release: bool,
-    expected_hint: bool,
+    scenario: str,
 ):
     """Only an unreleased version behind an existing release needs the hint."""
     monkeypatch.setenv("LATCH_SKIP_VERSION_CHECK", "1")
@@ -98,6 +103,8 @@ def test_registration_visibility_feedback(
 
     mutations = []
     sleeps = []
+    polls = []
+    hints = []
 
     registered = {
         "id": "42",
@@ -123,6 +130,11 @@ def test_registration_visibility_feedback(
         {**registered, "id": "38", "name": "wf.other", "isRelease": True},
     ]
 
+    if scenario == "ambiguous":
+        versions.append({**registered, "id": "45"})
+    if scenario == "missing":
+        versions.remove(registered)
+
     def workflow_infos(
         _info: object, condition: dict[str, object], first: Optional[int] = None
     ):
@@ -133,16 +145,23 @@ def test_registration_visibility_feedback(
         ]
         return {"nodes": matching[:first]}
 
-    def query_fixture(document: DocumentNode, variables: dict[str, str]):
+    def query_fixture(
+        document: DocumentNode, variables: dict[str, str], *, max_retries: int = 5
+    ):
         query = print_ast(document)
         if "mutation MarkWorkflowAsRelease" in query:
             mutations.append(variables)
             return {}
-        assert variables == {
-            "name": "wf.fixture",
-            "version": "1.0-wip",
-            "ownerId": "1111",
-        }
+        family_query = "query familyVersions" in query
+        expected = {"name": "wf.fixture", "ownerId": "1111"}
+        if family_query:
+            hints.append((variables, max_retries))
+            if scenario == "hint_failure":
+                raise TimeoutError
+        else:
+            polls.append(variables)
+            expected["version"] = "1.0-wip"
+        assert variables == expected
         assert validate(WORKFLOW_SCHEMA, document) == []
         response = execute_sync(
             WORKFLOW_SCHEMA,
@@ -151,7 +170,7 @@ def test_registration_visibility_feedback(
             variable_values=variables,
         )
         assert response.errors is None
-        if len(sleeps) < empty_polls:
+        if not family_query and len(sleeps) < empty_polls:
             response.data["workflowInfos"]["nodes"] = []
         return response.data
 
@@ -175,10 +194,20 @@ def test_registration_visibility_feedback(
     if mark_as_release:
         args.append("--mark-as-release")
     result = CliRunner().invoke(main.latch, args)
-    assert result.exit_code == 0, result.output + repr(result.exception)
-    assert sleeps == [1] * empty_polls
-    assert "Failed to query" not in result.output
+    unique = scenario not in {"ambiguous", "missing"}
+    expected_exit = int(mark_as_release and not unique)
+    assert result.exit_code == expected_exit, result.output + repr(result.exception)
     assert "Successfully registered workflow." in result.output
+    assert sleeps == [1] * (5 if scenario == "missing" else empty_polls)
+    assert len(polls) == len(sleeps) + 1
+    assert ("Failed to query" in result.output) is (scenario == "missing")
+    assert ("is not unique" in result.output) is (scenario == "ambiguous")
+    assert ("Cannot mark" in result.output) is (not unique and mark_as_release)
+    hint_needed = unique and not is_release and not mark_as_release
+    assert hints == (
+        [({"name": "wf.fixture", "ownerId": "1111"}, 0)] if hint_needed else []
+    )
+    expected_hint = hint_needed and has_release and scenario != "hint_failure"
     assert ("choose 'Non-Released'" in result.output) is expected_hint
-    assert opened == ["https://console.latch.bio/workflows/42"]
-    assert mutations == ([{"id": "42"}] if mark_as_release else [])
+    assert opened == (["https://console.latch.bio/workflows/42"] if unique else [])
+    assert mutations == ([{"id": "42"}] if unique and mark_as_release else [])
