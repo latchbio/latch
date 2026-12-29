@@ -199,6 +199,7 @@ class Record:
 
             if not c.upstream_type["allowEmpty"]:
                 vals[k] = InvalidValue("")
+                continue
 
             # prevent keyerrors when accessing columns that don't have a value
             vals[k] = None
