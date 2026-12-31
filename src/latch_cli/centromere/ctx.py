@@ -53,6 +53,7 @@ class _CentromereCtx:
     dkr_repo: Optional[str] = None
     dkr_client: Optional[docker.APIClient] = None
     ssh_client: Optional[paramiko.SSHClient] = None
+    remote_conn_info: Optional[RemoteConnInfo] = None
     pkg_root: Optional[Path] = None  # root
     disable_auto_version: bool = False
     image_full = None
