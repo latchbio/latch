@@ -111,7 +111,7 @@ def parse_type(
         return str
 
     if infer_files and isinstance(v, str):
-        if any([v.endswith(ext) for ext in valid_extensions]):
+        if any(v.endswith(f".{ext}") for ext in valid_extensions):
             return LatchFile
         elif v.endswith("/"):
             return LatchDir
